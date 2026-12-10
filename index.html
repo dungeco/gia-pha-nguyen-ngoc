@@ -384,13 +384,27 @@
           </div>
         </div>
 
-        <!-- Upcoming Memorial Days -->
+        <!-- Upcoming Memorial Days & Approved Clan Events -->
         <div class="bg-white rounded-xl p-5 border border-wood-border shadow-sm flex flex-col">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="font-heritage font-bold text-base sm:text-lg text-wood">Lịch Kỵ Nhật &amp; Lễ Trọng</h2>
-            <button type="button" onclick="switchTab('culture')" class="text-xs font-semibold text-crimson hover:underline">Xem tất cả</button>
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+            <div>
+              <h2 class="font-heritage font-bold text-base sm:text-lg text-wood flex items-center gap-1.5">
+                <i data-lucide="calendar-clock" class="w-4 h-4 text-crimson shrink-0"></i> Lịch Giỗ &amp; Sự Kiện Sắp Tới
+              </h2>
+              <p id="overviewScheduleSubtitle" class="text-[11px] text-wood-muted mt-0.5">Tự động lọc lịch giỗ thành viên &amp; sự kiện đã duyệt theo tháng hiện tại và tháng kế tiếp</p>
+            </div>
+            <button type="button" id="btnOpenEventModal" onclick="openClanEventModal()" class="px-2.5 py-1.5 rounded-lg bg-crimson-light hover:bg-crimson text-crimson hover:text-white border border-crimson/30 text-xs font-semibold transition flex items-center gap-1 shrink-0">
+              <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> <span id="btnOpenEventModalText">Đề xuất sự kiện</span>
+            </button>
           </div>
-          <div id="overviewMemorialList" class="space-y-2.5 flex-1"></div>
+          <div class="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-wood-border/60">
+            <div class="inline-flex rounded-lg bg-paper p-0.5 border border-wood-border/80 text-[11px] font-semibold">
+              <button type="button" id="ovSchedTabUpcoming" onclick="setOverviewScheduleMode('upcoming')" class="px-2.5 py-1 rounded-md bg-crimson text-white transition">Tháng này &amp; Tháng sau</button>
+              <button type="button" id="ovSchedTabAll" onclick="setOverviewScheduleMode('all')" class="px-2.5 py-1 rounded-md text-wood-muted hover:text-wood transition">Cả năm</button>
+            </div>
+            <button type="button" onclick="switchTab('culture')" class="text-xs font-semibold text-crimson hover:underline shrink-0">Xem tất cả</button>
+          </div>
+          <div id="overviewMemorialList" class="space-y-2.5 flex-1 max-h-[340px] overflow-y-auto pr-0.5"></div>
         </div>
       </div>
 
@@ -1422,6 +1436,26 @@
             <p class="text-xs text-wood-muted mb-4">Xem xét báo cáo thu chi do Quản trị Quỹ Khuyến học gửi lên. Sau khi bấm <strong>Phê duyệt</strong>, hệ thống tự động cập nhật số dư Quỹ Khuyến học và Sổ Công Đức.</p>
             <div id="pendingFundReportsContainer" class="space-y-3"></div>
           </div>
+          <div class="bg-white rounded-xl p-5 border border-wood-border shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-heritage font-bold text-base text-wood flex items-center gap-2">
+                  <i data-lucide="calendar-check-2" class="w-4 h-4 text-crimson"></i> Sự Kiện &amp; Thông Báo Dòng Họ (Hiển thị trên Tổng quan)
+                  <span id="adminEventPendingBadge" class="hidden px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">0 chờ duyệt</span>
+                </h3>
+                <p class="text-xs text-wood-muted mt-0.5">Phê duyệt sự kiện do thành viên đề xuất hoặc đăng trực tiếp thông báo sắp diễn ra lên trang chính Tổng quan.</p>
+              </div>
+              <button type="button" onclick="openClanEventModal()" class="px-3 py-1.5 rounded-lg bg-crimson hover:bg-crimson-dark text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Đăng sự kiện / Thông báo
+              </button>
+            </div>
+            <div id="pendingEventsAdminContainer" class="space-y-2.5"></div>
+            <div class="pt-3 border-t border-wood-border/70">
+              <div class="text-xs font-bold text-wood-muted uppercase tracking-wide mb-2">Sự kiện &amp; Thông báo đang hiển thị công khai</div>
+              <div id="publishedEventsAdminContainer" class="space-y-2"></div>
+            </div>
+          </div>
+
           <div class="bg-white rounded-xl p-5 border border-wood-border shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
               <h3 class="font-heritage font-bold text-base text-wood flex items-center gap-2">
@@ -2001,6 +2035,80 @@
   </div>
 
   <!-- Toast Container -->
+
+
+  <!-- ==================== CLAN EVENT / ANNOUNCEMENT MODAL ==================== -->
+  <div id="clanEventModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-wood-border w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="bg-crimson text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="clanEventModalTitle" class="font-heritage font-bold text-base text-gold-soft">Đề Xuất Sự Kiện / Thông Báo Dòng Họ</h3>
+          <p id="clanEventModalDesc" class="text-[11px] text-red-100/90 mt-0.5">Sự kiện sau khi Admin phê duyệt sẽ hiển thị ngay trên trang chính Tổng quan.</p>
+        </div>
+        <button type="button" onclick="closeModal('clanEventModal')" class="p-1.5 rounded-lg hover:bg-crimson-dark transition" aria-label="Đóng">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="clanEventForm" onsubmit="submitClanEventForm(event)" class="p-5 space-y-3.5 overflow-y-auto text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-wood mb-1">Tên sự kiện / Tiêu đề thông báo <span class="text-crimson">*</span></label>
+          <input type="text" id="evTitleInput" required placeholder="VD: Lễ Giỗ Tổ Chi 4, Họp bàn tu bổ Nhà thờ họ..." class="w-full px-3 py-2 text-sm border border-wood-border rounded-lg focus:outline-none focus:border-crimson" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-wood mb-1">Phân loại</label>
+            <select id="evTypeInput" class="w-full px-3 py-2 text-sm border border-wood-border rounded-lg bg-white focus:outline-none focus:border-crimson">
+              <option value="thong_bao">Thông báo dòng họ</option>
+              <option value="le_gio">Lễ giỗ / Tế lễ</option>
+              <option value="hop_ho">Họp họ / Gặp mặt</option>
+              <option value="khuyen_hoc">Khuyến học / Khen thưởng</option>
+              <option value="tu_bo">Tu bổ Nhà thờ / Mộ phần</option>
+              <option value="khac">Sự kiện khác</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-wood mb-1">Tính theo lịch</label>
+            <select id="evDateTypeInput" onchange="toggleEventDateTypeUI()" class="w-full px-3 py-2 text-sm border border-wood-border rounded-lg bg-white focus:outline-none focus:border-crimson">
+              <option value="solar">Dương lịch (ngày cụ thể)</option>
+              <option value="lunar">Âm lịch (VD: 15/07 hàng năm)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div id="evSolarDateWrap">
+            <label class="block text-xs font-semibold text-wood mb-1">Ngày diễn ra (Dương lịch) <span class="text-crimson">*</span></label>
+            <input type="date" id="evSolarDateInput" class="w-full px-3 py-2 text-sm border border-wood-border rounded-lg focus:outline-none focus:border-crimson" />
+          </div>
+          <div id="evLunarDateWrap" class="hidden">
+            <label class="block text-xs font-semibold text-wood mb-1">Ngày / Tháng Âm lịch <span class="text-crimson">*</span></label>
+            <input type="text" id="evLunarDateInput" placeholder="VD: 15/07" class="w-full px-3 py-2 text-sm border border-wood-border rounded-lg focus:outline-none focus:border-crimson" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-wood mb-1">Giờ tổ chức (tùy chọn)</label>
+            <input type="text" id="evTimeInput" placeholder="VD: 08:30 sáng" class="w-full px-3 py-2 text-sm border border-wood-border rounded-lg focus:outline-none focus:border-crimson" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-wood mb-1">Địa điểm tổ chức</label>
+          <input type="text" id="evLocationInput" placeholder="VD: Nhà thờ Họ Nguyễn Ngọc – Thôn Tam Lộng" class="w-full px-3 py-2 text-sm border border-wood-border rounded-lg focus:outline-none focus:border-crimson" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-wood mb-1">Nội dung chi tiết / Ghi chú</label>
+          <textarea id="evDescInput" rows="2" placeholder="Thành phần tham dự, nội dung chính, thông tin liên hệ..." class="w-full px-3 py-2 text-sm border border-wood-border rounded-lg focus:outline-none focus:border-crimson"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-wood mb-1">Người đề xuất / Thông báo <span class="text-crimson">*</span></label>
+          <input type="text" id="evProposerInput" required placeholder="Họ tên (và Chi/SĐT nếu cần)" class="w-full px-3 py-2 text-sm border border-wood-border rounded-lg focus:outline-none focus:border-crimson" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-wood-border/70">
+          <button type="button" onclick="closeModal('clanEventModal')" class="px-4 py-2 rounded-lg bg-stone-100 hover:bg-stone-200 text-wood text-xs font-semibold transition">Hủy</button>
+          <button type="submit" id="evSubmitBtn" class="px-4 py-2 rounded-lg bg-crimson hover:bg-crimson-dark text-white text-xs font-bold transition flex items-center gap-1.5">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i> <span id="evSubmitBtnText">Gửi Admin phê duyệt</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- ==================== PWA INSTALL APP MODAL ==================== -->
   <div id="installAppModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -3584,7 +3692,9 @@
         { id: 'acc_member', username: 'thanhvien', fullName: 'Thành viên Họ Nguyễn Ngọc', role: 'member', active: true, branch: 'Chi 4' }
       ],
       donations: [],
-      scholarships: []
+      scholarships: [],
+      clanEvents: [],
+      pendingEvents: []
     };
 
     // ==================== STATE MANAGEMENT ====================
@@ -3613,6 +3723,8 @@
               }
             }
             if (!Array.isArray(appState.scholarships)) appState.scholarships = [];
+            if (!Array.isArray(appState.clanEvents)) appState.clanEvents = [];
+            if (!Array.isArray(appState.pendingEvents)) appState.pendingEvents = [];
             if (appState.currentUser && appState.currentUser.id === 'acc_admin') {
               appState.currentUser.fullName = 'Nguyễn Tuấn Dũng';
               appState.currentUser.role = 'admin';
@@ -4105,7 +4217,8 @@
       const pendingRegCount = (appState.pendingRegistrations || []).filter(r => r.approvalStatus === 'pending').length;
       const pendingUpdCount = (appState.pendingUpdateRequests || []).filter(r => r.status === 'pending').length;
       const pendingFundCount = (appState.scholarshipFundReports || []).filter(r => r.status === 'pending').length;
-      const pendingCount = pendingRegCount + pendingUpdCount + pendingFundCount;
+      const pendingEventCount = (appState.pendingEvents || []).filter(ev => ev.status === 'pending').length;
+      const pendingCount = pendingRegCount + pendingUpdCount + pendingFundCount + pendingEventCount;
 
       document.getElementById('headerUserLabel').textContent = isSignedIn
         ? (appState.currentUser.fullName || 'Tài khoản')
@@ -4290,7 +4403,8 @@
       const pendingRegCount = (appState.pendingRegistrations || []).filter(r => r.approvalStatus === 'pending').length;
       const pendingUpdCount = (appState.pendingUpdateRequests || []).filter(r => r.status === 'pending').length;
       const pendingFundCount = (appState.scholarshipFundReports || []).filter(r => r.status === 'pending').length;
-      const pendingCount = pendingRegCount + pendingUpdCount + pendingFundCount;
+      const pendingEventCount = (appState.pendingEvents || []).filter(ev => ev.status === 'pending').length;
+      const pendingCount = pendingRegCount + pendingUpdCount + pendingFundCount + pendingEventCount;
 
       document.getElementById('kpiTotalMembers').textContent = members.length;
       document.getElementById('kpiAliveDeceased').textContent = `${aliveCount} còn sống · ${deceasedCount} đã khuất`;
@@ -4334,21 +4448,8 @@
 
       renderOverviewFundReport();
 
-      // Memorial list preview
-      const memorials = getMemorialEvents().slice(0, 4);
-      const listEl = document.getElementById('overviewMemorialList');
-      listEl.innerHTML = memorials.map(ev => `
-        <div class="p-3 rounded-lg bg-paper border border-wood-border/70 flex items-start justify-between gap-2">
-          <div>
-            <div class="text-xs font-bold text-crimson">${escapeHtml(ev.lunarDate)}</div>
-            <div class="text-sm font-semibold text-wood mt-0.5">${escapeHtml(ev.title)}</div>
-            <div class="text-xs text-wood-muted">${escapeHtml(ev.subtitle)}</div>
-          </div>
-          <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${ev.isAnnual ? 'bg-gold-soft text-gold border border-gold/40' : 'bg-stone-200 text-stone-700'} shrink-0">
-            ${ev.isAnnual ? 'Lễ trọng' : 'Kỵ nhật'}
-          </span>
-        </div>
-      `).join('');
+      // Upcoming Memorials & Approved Clan Events preview
+      renderOverviewSchedule();
     }
 
     // ==================== TAB 2: FAMILY TREE (PHẢ ĐỒ) ====================
@@ -6937,6 +7038,7 @@ Nam mô A Di Đà Phật! (3 lần)`;
 
     function renderPendingApprovals() {
       renderPendingFundReportsAdmin();
+      renderPendingEventsAdmin();
       renderPendingUpdateRequestsAdmin();
       const pending = appState.pendingRegistrations.filter(r => r.approvalStatus === 'pending');
       const processed = appState.pendingRegistrations.filter(r => r.approvalStatus !== 'pending');
@@ -7544,6 +7646,414 @@ Nam mô A Di Đà Phật! (3 lần)`;
     }
 
     
+
+    // ==================== UPCOMING MEMORIALS & CLAN EVENTS ENGINE ====================
+    let overviewScheduleMode = 'upcoming';
+
+    function parseLunarDayMonth(str) {
+      if (!str) return null;
+      const s = String(str).trim();
+      let m = s.match(/(\d{1,2})\s*[\/\-.]\s*(\d{1,2})/);
+      if (m) {
+        const d = parseInt(m[1], 10), mo = parseInt(m[2], 10);
+        if (d >= 1 && d <= 30 && mo >= 1 && mo <= 12) return { day: d, month: mo };
+      }
+      if (/tết\s*nguyên\s*đán/i.test(s)) {
+        const dm = s.match(/(\d{1,2})/);
+        return { day: dm ? parseInt(dm[1], 10) : 1, month: 1 };
+      }
+      if (/thanh\s*minh/i.test(s)) {
+        return { day: 5, month: 3 };
+      }
+      m = s.match(/(?:ngày|mùng)?\s*(\d{1,2})\s*(?:tháng|th)\s*(\d{1,2})/i);
+      if (m) {
+        const d = parseInt(m[1], 10), mo = parseInt(m[2], 10);
+        if (d >= 1 && d <= 30 && mo >= 1 && mo <= 12) return { day: d, month: mo };
+      }
+      return null;
+    }
+
+    function computeNextLunarOccurrence(lunarDay, lunarMonth, todayDate) {
+      const todayStart = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate());
+      const [curLDay, curLMonth, curLYear] = vnSolarToLunar(todayStart.getDate(), todayStart.getMonth() + 1, todayStart.getFullYear(), 7);
+      let targetYear = curLYear;
+      if (lunarMonth < curLMonth || (lunarMonth === curLMonth && lunarDay < curLDay)) {
+        targetYear = curLYear + 1;
+      }
+      try {
+        const [sDay, sMonth, sYear] = vnLunarToSolar(lunarDay, lunarMonth, targetYear, 0, 7);
+        const solarObj = new Date(sYear, sMonth - 1, sDay);
+        const daysLeft = Math.round((solarObj.getTime() - todayStart.getTime()) / 86400000);
+        return { solarDate: solarObj, daysLeft, lunarDay, lunarMonth, lunarYear: targetYear };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function formatShortSolarDate(d) {
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      return `${dd}/${mm}/${d.getFullYear()}`;
+    }
+
+    function getEventTypeLabel(type) {
+      const map = {
+        thong_bao: 'Thông báo họ',
+        le_gio: 'Lễ giỗ · Tế lễ',
+        hop_ho: 'Họp họ',
+        khuyen_hoc: 'Khuyến học',
+        tu_bo: 'Tu bổ Nhà thờ',
+        khac: 'Sự kiện họ'
+      };
+      return map[type] || 'Sự kiện họ';
+    }
+
+    function setOverviewScheduleMode(mode) {
+      overviewScheduleMode = mode === 'all' ? 'all' : 'upcoming';
+      const btnUp = document.getElementById('ovSchedTabUpcoming');
+      const btnAll = document.getElementById('ovSchedTabAll');
+      if (btnUp) {
+        btnUp.className = overviewScheduleMode === 'upcoming'
+          ? 'px-2.5 py-1 rounded-md bg-crimson text-white transition'
+          : 'px-2.5 py-1 rounded-md text-wood-muted hover:text-wood transition';
+      }
+      if (btnAll) {
+        btnAll.className = overviewScheduleMode === 'all'
+          ? 'px-2.5 py-1 rounded-md bg-crimson text-white transition'
+          : 'px-2.5 py-1 rounded-md text-wood-muted hover:text-wood transition';
+      }
+      renderOverviewSchedule();
+    }
+
+    function collectOverviewScheduleItems() {
+      const now = new Date();
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const [curLDay, curLMonth, curLYear] = vnSolarToLunar(todayStart.getDate(), todayStart.getMonth() + 1, todayStart.getFullYear(), 7);
+      const nextLMonth = curLMonth === 12 ? 1 : curLMonth + 1;
+      const curSMonth = todayStart.getMonth() + 1;
+      const nextSMonth = curSMonth === 12 ? 1 : curSMonth + 1;
+
+      const items = [];
+
+      (appState.clanEvents || []).forEach(ev => {
+        if (ev.status && ev.status !== 'approved') return;
+        let daysLeft = 9999;
+        let dateLabel = '';
+        let subDateLabel = '';
+        let inWindow = false;
+
+        if (ev.dateType === 'lunar') {
+          const parsed = parseLunarDayMonth(ev.eventDate);
+          if (parsed) {
+            const occ = computeNextLunarOccurrence(parsed.day, parsed.month, todayStart);
+            if (occ) {
+              daysLeft = occ.daysLeft;
+              dateLabel = `${String(parsed.day).padStart(2, '0')}/${String(parsed.month).padStart(2, '0')} Âm lịch`;
+              subDateLabel = `DL: ${formatShortSolarDate(occ.solarDate)}`;
+              inWindow = (parsed.month === curLMonth && daysLeft >= 0) || (parsed.month === nextLMonth && daysLeft <= 65);
+            }
+          } else {
+            dateLabel = `${ev.eventDate} (ÂL)`;
+            daysLeft = 500;
+            inWindow = true;
+          }
+        } else {
+          const parts = String(ev.eventDate || '').split('-').map(Number);
+          if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
+            const dObj = new Date(parts[0], parts[1] - 1, parts[2]);
+            daysLeft = Math.round((dObj.getTime() - todayStart.getTime()) / 86400000);
+            if (daysLeft < 0) return;
+            const [ld, lm] = vnSolarToLunar(dObj.getDate(), dObj.getMonth() + 1, dObj.getFullYear(), 7);
+            dateLabel = `${formatShortSolarDate(dObj)}${ev.timeText ? ' · ' + ev.timeText : ''}`;
+            subDateLabel = `ÂL: ${String(ld).padStart(2, '0')}/${String(lm).padStart(2, '0')}`;
+            inWindow = (parts[1] === curSMonth || parts[1] === nextSMonth) && daysLeft <= 65;
+          }
+        }
+
+        items.push({
+          kind: ev.source === 'admin' ? 'admin_event' : 'member_event',
+          badge: ev.source === 'admin' ? `Thông báo · ${getEventTypeLabel(ev.eventType)}` : `Sự kiện duyệt · ${getEventTypeLabel(ev.eventType)}`,
+          title: ev.title,
+          dateLabel,
+          subDateLabel,
+          subtitle: [ev.location, ev.description].filter(Boolean).join(' — ') || (ev.proposedBy ? `Đề xuất: ${ev.proposedBy}` : ''),
+          daysLeft,
+          inWindow
+        });
+      });
+
+      getMemorialEvents().forEach(ev => {
+        const parsed = parseLunarDayMonth(ev.lunarDate);
+        let daysLeft = 9999;
+        let subDateLabel = '';
+        let inWindow = false;
+        if (parsed) {
+          const occ = computeNextLunarOccurrence(parsed.day, parsed.month, todayStart);
+          if (occ) {
+            daysLeft = occ.daysLeft;
+            subDateLabel = `DL: ${formatShortSolarDate(occ.solarDate)}`;
+            inWindow = (parsed.month === curLMonth && daysLeft >= 0) || (parsed.month === nextLMonth && daysLeft <= 65);
+          }
+        }
+        items.push({
+          kind: ev.isAnnual ? 'annual' : 'memorial',
+          badge: ev.isAnnual ? 'Lễ trọng họ' : 'Giỗ thành viên',
+          title: ev.title,
+          dateLabel: ev.lunarDate,
+          subDateLabel,
+          subtitle: ev.subtitle,
+          daysLeft,
+          inWindow,
+          memberId: ev.memberId || ''
+        });
+      });
+
+      items.sort((a, b) => a.daysLeft - b.daysLeft);
+      return { items, curLDay, curLMonth, curLYear, nextLMonth, curSMonth, nextSMonth, todayStart };
+    }
+
+    function renderOverviewSchedule() {
+      const listEl = document.getElementById('overviewMemorialList');
+      const subEl = document.getElementById('overviewScheduleSubtitle');
+      const btnTextEl = document.getElementById('btnOpenEventModalText');
+      if (!listEl) return;
+
+      if (btnTextEl) {
+        btnTextEl.textContent = isAdmin() ? 'Đăng thông báo / sự kiện' : 'Đề xuất sự kiện';
+      }
+
+      const data = collectOverviewScheduleItems();
+      if (subEl) {
+        subEl.textContent = `Hôm nay: ${formatShortSolarDate(data.todayStart)} (${String(data.curLDay).padStart(2, '0')}/${String(data.curLMonth).padStart(2, '0')} ÂL) · Đang theo dõi Tháng ${data.curLMonth} & Tháng ${data.nextLMonth} ÂL`;
+      }
+
+      let displayItems = overviewScheduleMode === 'upcoming'
+        ? data.items.filter(it => it.inWindow)
+        : data.items;
+
+      let fallbackNotice = '';
+      if (overviewScheduleMode === 'upcoming' && displayItems.length === 0) {
+        fallbackNotice = `<div class="p-2.5 rounded-lg bg-amber-50/80 border border-amber-200 text-[11px] text-amber-900">Chưa có ngày giỗ hoặc sự kiện nào trong Tháng ${data.curLMonth} – Tháng ${data.nextLMonth} ÂL. Dưới đây là các lịch sắp tới gần nhất trong năm:</div>`;
+        displayItems = data.items.slice(0, 5);
+      }
+
+      if (displayItems.length === 0) {
+        listEl.innerHTML = `<div class="p-4 text-center text-xs text-wood-muted bg-paper rounded-lg border border-dashed border-wood-border">Chưa có lịch giỗ hoặc sự kiện nào được ghi nhận. Bạn có thể bấm <strong>Đề xuất sự kiện</strong> hoặc bổ sung ngày giỗ Âm lịch cho các cụ đã khuất.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = fallbackNotice + displayItems.map(ev => {
+        const countdownBadge = ev.daysLeft === 0
+          ? '<span class="px-1.5 py-0.5 rounded bg-crimson text-white text-[10px] font-bold">Hôm nay</span>'
+          : ev.daysLeft > 0 && ev.daysLeft <= 65
+          ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">Còn ${ev.daysLeft} ngày</span>`
+          : '';
+        const typeBadgeCls = ev.kind === 'admin_event'
+          ? 'bg-crimson text-white'
+          : ev.kind === 'member_event'
+          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+          : ev.kind === 'annual'
+          ? 'bg-gold-soft text-gold border border-gold/30'
+          : 'bg-crimson-light text-crimson';
+        const cardBorder = ev.kind === 'admin_event'
+          ? 'bg-crimson-light/40 border-crimson/40'
+          : ev.kind === 'member_event'
+          ? 'bg-emerald-50/40 border-emerald-200/80'
+          : 'bg-paper border-wood-border/70';
+
+        return `
+          <div class="p-3 rounded-lg border ${cardBorder} flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-bold text-crimson">${escapeHtml(ev.dateLabel)}</span>
+                ${ev.subDateLabel ? `<span class="text-[10px] text-wood-muted">(${escapeHtml(ev.subDateLabel)})</span>` : ''}
+                ${countdownBadge}
+              </div>
+              <div class="text-sm font-semibold text-wood mt-0.5">${escapeHtml(ev.title)}</div>
+              ${ev.subtitle ? `<div class="text-xs text-wood-muted mt-0.5 line-clamp-2">${escapeHtml(ev.subtitle)}</div>` : ''}
+            </div>
+            <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${typeBadgeCls}">${escapeHtml(ev.badge)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleEventDateTypeUI() {
+      const mode = document.getElementById('evDateTypeInput')?.value || 'solar';
+      const solarWrap = document.getElementById('evSolarDateWrap');
+      const lunarWrap = document.getElementById('evLunarDateWrap');
+      if (solarWrap) solarWrap.classList.toggle('hidden', mode !== 'solar');
+      if (lunarWrap) lunarWrap.classList.toggle('hidden', mode !== 'lunar');
+    }
+
+    function openClanEventModal() {
+      const form = document.getElementById('clanEventForm');
+      if (form) form.reset();
+      const admin = isAdmin();
+      const titleEl = document.getElementById('clanEventModalTitle');
+      const descEl = document.getElementById('clanEventModalDesc');
+      const btnText = document.getElementById('evSubmitBtnText');
+      if (titleEl) titleEl.textContent = admin ? 'Đăng Sự Kiện / Thông Báo Dòng Họ' : 'Đề Xuất Sự Kiện / Lịch Giỗ Sắp Tới';
+      if (descEl) descEl.textContent = admin
+        ? 'Thông báo sẽ được hiển thị ngay lập tức trên trang chính Tổng quan cho toàn thể dòng họ theo dõi.'
+        : 'Đề xuất của bạn sẽ gửi tới Quản trị viên phê duyệt trước khi hiển thị công khai trên trang Tổng quan.';
+      if (btnText) btnText.textContent = admin ? 'Đăng lên Tổng quan ngay' : 'Gửi Admin phê duyệt';
+
+      const propEl = document.getElementById('evProposerInput');
+      if (propEl && appState.currentUser && appState.currentUser.id !== 'guest') {
+        propEl.value = appState.currentUser.fullName || '';
+      }
+      const dateEl = document.getElementById('evSolarDateInput');
+      if (dateEl) {
+        const d = new Date();
+        dateEl.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      toggleEventDateTypeUI();
+      openModal('clanEventModal');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function submitClanEventForm(e) {
+      e.preventDefault();
+      const title = document.getElementById('evTitleInput').value.trim();
+      const eventType = document.getElementById('evTypeInput').value;
+      const dateType = document.getElementById('evDateTypeInput').value;
+      const eventDate = dateType === 'lunar'
+        ? document.getElementById('evLunarDateInput').value.trim()
+        : document.getElementById('evSolarDateInput').value.trim();
+      const timeText = document.getElementById('evTimeInput').value.trim();
+      const location = document.getElementById('evLocationInput').value.trim();
+      const description = document.getElementById('evDescInput').value.trim();
+      const proposedBy = document.getElementById('evProposerInput').value.trim();
+
+      if (!title || !eventDate || !proposedBy) {
+        showToast('Vui lòng nhập đầy đủ Tiêu đề, Ngày diễn ra và Người đề xuất.', 'error');
+        return;
+      }
+      if (dateType === 'lunar' && !parseLunarDayMonth(eventDate)) {
+        showToast('Ngày Âm lịch vui lòng nhập đúng định dạng Ngày/Tháng (VD: 15/07).', 'error');
+        return;
+      }
+
+      if (!Array.isArray(appState.clanEvents)) appState.clanEvents = [];
+      if (!Array.isArray(appState.pendingEvents)) appState.pendingEvents = [];
+
+      const record = {
+        id: 'ev_' + Date.now(),
+        title,
+        eventType,
+        dateType,
+        eventDate,
+        timeText,
+        location,
+        description,
+        proposedBy,
+        source: isAdmin() ? 'admin' : 'member',
+        status: isAdmin() ? 'approved' : 'pending',
+        approvedBy: isAdmin() ? (appState.currentUser.fullName || 'Admin') : '',
+        createdAt: new Date().toLocaleDateString('vi-VN')
+      };
+
+      if (isAdmin()) {
+        appState.clanEvents.unshift(record);
+        saveState();
+        closeModal('clanEventModal');
+        renderAll();
+        showToast('Đã đăng sự kiện / thông báo lên trang chính Tổng quan!');
+      } else {
+        appState.pendingEvents.unshift(record);
+        saveState();
+        closeModal('clanEventModal');
+        renderAll();
+        showToast('Đã gửi đề xuất sự kiện tới Quản trị viên phê duyệt!');
+      }
+    }
+
+    function renderPendingEventsAdmin() {
+      const pendEl = document.getElementById('pendingEventsAdminContainer');
+      const pubEl = document.getElementById('publishedEventsAdminContainer');
+      const badgeEl = document.getElementById('adminEventPendingBadge');
+      if (!pendEl || !pubEl) return;
+
+      const pending = (appState.pendingEvents || []).filter(e => e.status === 'pending');
+      if (badgeEl) {
+        badgeEl.textContent = `${pending.length} chờ duyệt`;
+        badgeEl.classList.toggle('hidden', pending.length === 0);
+      }
+
+      if (pending.length === 0) {
+        pendEl.innerHTML = '<div class="p-3 rounded-lg bg-paper text-xs text-wood-muted border border-dashed border-wood-border">Không có đề xuất sự kiện nào đang chờ duyệt.</div>';
+      } else {
+        pendEl.innerHTML = pending.map(ev => `
+          <div class="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-0.5 text-xs">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px]">${escapeHtml(getEventTypeLabel(ev.eventType))}</span>
+                <span class="font-bold text-crimson">${escapeHtml(ev.eventDate)} ${ev.dateType === 'lunar' ? '(Âm lịch)' : '(Dương lịch)'}${ev.timeText ? ' · ' + escapeHtml(ev.timeText) : ''}</span>
+              </div>
+              <div class="text-sm font-bold text-wood">${escapeHtml(ev.title)}</div>
+              ${ev.location ? `<div class="text-wood-muted">Địa điểm: ${escapeHtml(ev.location)}</div>` : ''}
+              ${ev.description ? `<div class="text-wood-muted">${escapeHtml(ev.description)}</div>` : ''}
+              <div class="text-[11px] text-wood-muted">Đề xuất bởi: <strong>${escapeHtml(ev.proposedBy)}</strong> (${escapeHtml(ev.createdAt || '')})</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="approvePendingEvent('${ev.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">Duyệt &amp; Đăng</button>
+              <button type="button" onclick="rejectPendingEvent('${ev.id}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-red-50 text-crimson border border-crimson/40 text-xs font-semibold transition">Từ chối</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const published = appState.clanEvents || [];
+      if (published.length === 0) {
+        pubEl.innerHTML = '<div class="text-xs text-wood-muted italic">Chưa có sự kiện / thông báo riêng nào được đăng.</div>';
+      } else {
+        pubEl.innerHTML = published.map(ev => `
+          <div class="p-2.5 rounded-lg bg-paper border border-wood-border/70 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <span class="font-bold text-crimson">${escapeHtml(ev.eventDate)}${ev.dateType === 'lunar' ? ' ÂL' : ''}</span> ·
+              <strong class="text-wood">${escapeHtml(ev.title)}</strong>
+              <span class="text-wood-muted">(${ev.source === 'admin' ? 'Admin đăng' : 'Duyệt từ ' + escapeHtml(ev.proposedBy)})</span>
+            </div>
+            <button type="button" onclick="deletePublishedEvent('${ev.id}')" class="px-2 py-1 rounded bg-white hover:bg-red-50 text-crimson border border-wood-border text-[11px] font-semibold shrink-0">Gỡ bỏ</button>
+          </div>
+        `).join('');
+      }
+    }
+
+    function approvePendingEvent(id) {
+      if (!isAdmin()) return;
+      const ev = (appState.pendingEvents || []).find(x => x.id === id);
+      if (!ev) return;
+      ev.status = 'approved';
+      if (!Array.isArray(appState.clanEvents)) appState.clanEvents = [];
+      appState.clanEvents.unshift(Object.assign({}, ev, {
+        status: 'approved',
+        approvedBy: appState.currentUser.fullName || 'Admin'
+      }));
+      saveState();
+      renderAll();
+      showToast(`Đã phê duyệt và hiển thị sự kiện "${ev.title}" lên trang Tổng quan!`);
+    }
+
+    function rejectPendingEvent(id) {
+      if (!isAdmin()) return;
+      const ev = (appState.pendingEvents || []).find(x => x.id === id);
+      if (!ev) return;
+      ev.status = 'rejected';
+      saveState();
+      renderAll();
+      showToast(`Đã từ chối đề xuất sự kiện "${ev.title}".`, 'info');
+    }
+
+    function deletePublishedEvent(id) {
+      if (!isAdmin()) return;
+      appState.clanEvents = (appState.clanEvents || []).filter(x => x.id !== id);
+      saveState();
+      renderAll();
+      showToast('Đã gỡ sự kiện khỏi trang Tổng quan.', 'info');
+    }
+
     // ==================== PWA INSTALLABLE APP SUPPORT ====================
     let deferredInstallPrompt = null;
 
