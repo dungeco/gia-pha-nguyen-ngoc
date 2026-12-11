@@ -1426,6 +1426,28 @@
 
         <!-- Subtab 1: Pending Approvals -->
         <div id="admin-subtab-approvals" class="space-y-4">
+          <div class="bg-gradient-to-r from-crimson-light to-gold-soft rounded-xl p-4 border border-gold/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-2.5">
+              <div class="w-9 h-9 rounded-lg bg-crimson text-white flex items-center justify-center shrink-0 mt-0.5">
+                <i data-lucide="bell-ring" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <div class="font-bold text-sm text-wood flex flex-wrap items-center gap-2">
+                  Thông báo &amp; Chấm đỏ trên biểu tượng App điện thoại
+                  <span id="adminBadgeStatusPill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-200 text-stone-700">Chưa bật thông báo</span>
+                </div>
+                <p class="text-xs text-wood-muted mt-0.5">Tự động hiện số lượng hồ sơ / sự kiện / báo cáo quỹ chờ duyệt ngay trên icon App màn hình chính và gửi thông báo khi có cập nhật mới từ Supabase.</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button type="button" id="btnEnableAppBadgeNotif" onclick="requestAdminNotificationPermission()" class="px-3 py-1.5 rounded-lg bg-crimson hover:bg-crimson-dark text-white text-xs font-bold transition flex items-center gap-1.5">
+                <i data-lucide="bell" class="w-3.5 h-3.5"></i> Bật thông báo App
+              </button>
+              <button type="button" onclick="checkPendingApprovalsNow()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-paper text-wood border border-wood-border text-xs font-semibold transition flex items-center gap-1">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Kiểm tra ngay
+              </button>
+            </div>
+          </div>
           <div class="bg-white rounded-xl p-5 border border-wood-border shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
               <h3 class="font-heritage font-bold text-base text-wood flex items-center gap-2">
@@ -4219,6 +4241,7 @@
       const pendingFundCount = (appState.scholarshipFundReports || []).filter(r => r.status === 'pending').length;
       const pendingEventCount = (appState.pendingEvents || []).filter(ev => ev.status === 'pending').length;
       const pendingCount = pendingRegCount + pendingUpdCount + pendingFundCount + pendingEventCount;
+      if (typeof syncAppIconBadge === 'function') syncAppIconBadge(admin ? pendingCount : 0, { reg: pendingRegCount, upd: pendingUpdCount, fund: pendingFundCount, ev: pendingEventCount });
 
       document.getElementById('headerUserLabel').textContent = isSignedIn
         ? (appState.currentUser.fullName || 'Tài khoản')
@@ -8094,7 +8117,175 @@ Nam mô A Di Đà Phật! (3 lần)`;
       });
 
       updateInstallAppButtons();
+      updateBadgePermissionUI();
+      startAdminBadgeAutoSync();
     }
+
+    // ==================== PWA APP ICON BADGE & APPROVAL NOTIFICATIONS ====================
+    const LAST_PENDING_COUNT_KEY = 'giapha_nguyen_ngoc_last_pending_v1';
+    const BASE_DOC_TITLE = 'Gia Phả Số Họ Nguyễn Ngọc – Tam Lộng';
+    let adminAutoPollTimer = null;
+
+    function getTotalPendingBreakdown() {
+      const reg = (appState.pendingRegistrations || []).filter(r => r.approvalStatus === 'pending').length;
+      const upd = (appState.pendingUpdateRequests || []).filter(r => r.status === 'pending').length;
+      const fund = (appState.scholarshipFundReports || []).filter(r => r.status === 'pending').length;
+      const ev = (appState.pendingEvents || []).filter(e => e.status === 'pending').length;
+      return { total: reg + upd + fund + ev, reg, upd, fund, ev };
+    }
+
+    function updateBadgePermissionUI() {
+      const pill = document.getElementById('adminBadgeStatusPill');
+      const btn = document.getElementById('btnEnableAppBadgeNotif');
+      if (!pill) return;
+      const hasNotif = typeof Notification !== 'undefined';
+      const perm = hasNotif ? Notification.permission : 'unsupported';
+      const hasBadging = typeof navigator !== 'undefined' && typeof navigator.setAppBadge === 'function';
+
+      if (perm === 'granted') {
+        pill.textContent = hasBadging ? 'Đã bật thông báo & chấm đỏ icon App' : 'Đã bật thông báo hệ thống';
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800';
+        if (btn) btn.classList.add('hidden');
+      } else if (perm === 'denied') {
+        pill.textContent = 'Trình duyệt đang chặn thông báo (bật lại trong Cài đặt)';
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-crimson';
+        if (btn) btn.classList.remove('hidden');
+      } else {
+        pill.textContent = hasBadging ? 'Hỗ trợ chấm đỏ icon · Bấm để bật thông báo' : 'Bấm để bật thông báo duyệt mới';
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900';
+        if (btn) btn.classList.remove('hidden');
+      }
+    }
+
+    function applyOsAppBadge(count) {
+      const safeCount = Math.max(0, Number(count) || 0);
+      try {
+        document.title = safeCount > 0 ? `(${safeCount}) ${BASE_DOC_TITLE}` : BASE_DOC_TITLE;
+      } catch (e) {}
+
+      try {
+        if (typeof navigator !== 'undefined') {
+          if (safeCount > 0 && typeof navigator.setAppBadge === 'function') {
+            navigator.setAppBadge(safeCount).catch(() => {});
+          } else if (safeCount === 0 && typeof navigator.clearAppBadge === 'function') {
+            navigator.clearAppBadge().catch(() => {});
+          }
+        }
+      } catch (e) {}
+
+      try {
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: 'SET_APP_BADGE', count: safeCount });
+        }
+      } catch (e) {}
+    }
+
+    function sendPendingSystemNotification(total, breakdown) {
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      const parts = [];
+      if (breakdown.reg > 0) parts.push(`${breakdown.reg} thành viên mới`);
+      if (breakdown.upd > 0) parts.push(`${breakdown.upd} cập nhật thông tin`);
+      if (breakdown.fund > 0) parts.push(`${breakdown.fund} báo cáo quỹ`);
+      if (breakdown.ev > 0) parts.push(`${breakdown.ev} đề xuất sự kiện`);
+      const body = parts.length > 0
+        ? `Có ${total} mục đang chờ Admin phê duyệt: ${parts.join(', ')}.`
+        : `Có ${total} yêu cầu mới đang chờ Admin phê duyệt.`;
+
+      const options = {
+        body,
+        icon: './icon-192.png',
+        badge: './icon-192.png',
+        tag: 'giapha-pending-approval',
+        renotify: true
+      };
+
+      try {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.ready.then(reg => {
+            if (reg && typeof reg.showNotification === 'function') {
+              reg.showNotification('Gia Phả Họ Nguyễn Ngọc · Chờ duyệt mới', options).catch(() => {});
+            } else {
+              new Notification('Gia Phả Họ Nguyễn Ngọc · Chờ duyệt mới', options);
+            }
+          }).catch(() => {});
+        } else {
+          new Notification('Gia Phả Họ Nguyễn Ngọc · Chờ duyệt mới', options);
+        }
+      } catch (e) {}
+    }
+
+    function syncAppIconBadge(count, breakdown = { reg: 0, upd: 0, fund: 0, ev: 0 }) {
+      const safeCount = Math.max(0, Number(count) || 0);
+      applyOsAppBadge(safeCount);
+      updateBadgePermissionUI();
+
+      if (!isAdmin()) return;
+
+      let prevCount = null;
+      try {
+        const raw = localStorage.getItem(LAST_PENDING_COUNT_KEY);
+        if (raw !== null) prevCount = parseInt(raw, 10);
+        localStorage.setItem(LAST_PENDING_COUNT_KEY, String(safeCount));
+      } catch (e) {}
+
+      if (prevCount !== null && !isNaN(prevCount) && safeCount > prevCount) {
+        sendPendingSystemNotification(safeCount, breakdown);
+      }
+    }
+
+    async function requestAdminNotificationPermission() {
+      if (typeof Notification === 'undefined') {
+        showToast('Trình duyệt hiện tại không hỗ trợ thông báo đẩy. Hãy cài App ra màn hình chính bằng Chrome hoặc Safari (iOS 16.4+).', 'info');
+        updateBadgePermissionUI();
+        return;
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        updateBadgePermissionUI();
+        if (perm === 'granted') {
+          const b = getTotalPendingBreakdown();
+          applyOsAppBadge(b.total);
+          showToast('Đã bật thông báo & chấm đỏ trên biểu tượng App cho Quản trị viên!');
+          if (b.total > 0) {
+            sendPendingSystemNotification(b.total, b);
+          }
+        } else if (perm === 'denied') {
+          showToast('Bạn đã từ chối quyền thông báo. Có thể bật lại trong Cài đặt trình duyệt / Cài đặt ứng dụng.', 'error');
+        }
+      } catch (e) {
+        showToast('Không thể yêu cầu quyền thông báo trên trình duyệt này.', 'error');
+      }
+    }
+
+    async function checkPendingApprovalsNow() {
+      if (!isAdmin()) return;
+      const ok = await pullStateFromSupabase(true);
+      const b = getTotalPendingBreakdown();
+      syncAppIconBadge(b.total, b);
+      if (ok) {
+        showToast(b.total > 0
+          ? `Đã đồng bộ Cloud: hiện có ${b.total} mục chờ phê duyệt (đã cập nhật số trên icon App).`
+          : 'Đã đồng bộ Cloud: không có yêu cầu nào đang chờ phê duyệt.');
+      } else {
+        showToast('Không thể kiểm tra Supabase lúc này, đang hiển thị số liệu trên máy.', 'error');
+      }
+    }
+
+    function startAdminBadgeAutoSync() {
+      if (adminAutoPollTimer) clearInterval(adminAutoPollTimer);
+      adminAutoPollTimer = setInterval(() => {
+        if (isAdmin() && !document.hidden && getActiveSupabaseConfig().isValid) {
+          pullStateFromSupabase(true);
+        }
+      }, 45000);
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && isAdmin() && getActiveSupabaseConfig().isValid) {
+          pullStateFromSupabase(true);
+        }
+      });
+    }
+
 
     async function confirmNativeInstall() {
       if (!deferredInstallPrompt) return;
