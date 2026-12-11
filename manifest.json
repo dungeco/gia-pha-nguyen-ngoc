@@ -1,26 +1,37 @@
 {
-  "name": "Gia Phả Số Họ Nguyễn Ngọc – Tam Lộng",
-  "short_name": "Gia Phả N.Ngọc",
-  "description": "Cổng Gia phả số, Phả đồ trực quan 6 đời, Lịch kỵ nhật, Văn khấn và Quỹ Dòng họ – Khuyến học Họ Nguyễn Ngọc (Tam Lộng, Thụy Hưng, Thái Thụy, Thái Bình cũ).",
-  "start_url": "./",
+  "name": "Nhà Vui 2050 — Quản lý Gia đình Thông minh",
+  "short_name": "Nhà Vui 2050",
+  "description": "Hệ điều hành gia đình thông minh gắn kết thế hệ, quản lý mục tiêu, nhiệm vụ và tài chính minh bạch.",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#FAF6F0",
-  "theme_color": "#8B1E1E",
-  "lang": "vi",
+  "orientation": "portrait",
+  "background_color": "#0D0C0A",
+  "theme_color": "#0D0C0A",
   "icons": [
     {
       "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
