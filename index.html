@@ -63,6 +63,18 @@
       max-width: 100%;
       overflow-x: clip;
     }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes tabSlideFromRight {
+      from { opacity: 0.35; transform: translateX(26px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes tabSlideFromLeft {
+      from { opacity: 0.35; transform: translateX(-26px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .animate-tab-from-right { animation: tabSlideFromRight 0.22s ease-out; }
+    .animate-tab-from-left { animation: tabSlideFromLeft 0.22s ease-out; }
     body {
       background-color: #FAF6F0;
       color: #2C1E1A;
@@ -278,6 +290,19 @@
       </div>
     </div>
   </header>
+
+  <!-- Mobile Quick Tab Strip (Supports Tap + Horizontal Swipe Sync) -->
+  <div id="mobileTabStrip" class="lg:hidden sticky top-16 z-30 bg-paper/95 backdrop-blur border-b border-wood-border shadow-xs">
+    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-3 py-2">
+      <button type="button" data-tab="overview" onclick="switchTab('overview')" class="mob-strip-btn shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold transition">Tổng quan</button>
+      <button type="button" data-tab="tree" onclick="switchTab('tree')" class="mob-strip-btn shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold transition">Phả đồ</button>
+      <button type="button" data-tab="directory" onclick="switchTab('directory')" class="mob-strip-btn shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold transition">Danh bạ</button>
+      <button type="button" data-tab="register" onclick="switchTab('register')" class="mob-strip-btn shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold transition">Đăng ký</button>
+      <button type="button" data-tab="scholarship" onclick="switchTab('scholarship')" class="mob-strip-btn shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold transition">Khuyến học</button>
+      <button type="button" data-tab="culture" onclick="switchTab('culture')" class="mob-strip-btn shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold transition">Văn khấn</button>
+      <button type="button" id="mobileStripAdminBtn" data-tab="admin" onclick="switchTab('admin')" class="mob-strip-btn hidden shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold transition">Quản trị</button>
+    </div>
+  </div>
 
   <!-- Role Context Banner hidden in production mode -->
 
@@ -4179,12 +4204,24 @@
     }
 
     // ==================== NAVIGATION & AUTH ====================
-    function switchTab(tabName) {
+    function switchTab(tabName, swipeDir = null) {
       if (isTreeFullscreen && tabName !== 'tree') toggleTreeFullscreen(false);
       activeTab = tabName;
-      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+      document.querySelectorAll('.tab-section').forEach(sec => {
+        sec.classList.add('hidden');
+        sec.classList.remove('animate-tab-from-right', 'animate-tab-from-left');
+      });
       const target = document.getElementById('tab-' + tabName);
-      if (target) target.classList.remove('hidden');
+      if (target) {
+        target.classList.remove('hidden');
+        if (swipeDir === 'next') {
+          void target.offsetWidth;
+          target.classList.add('animate-tab-from-right');
+        } else if (swipeDir === 'prev') {
+          void target.offsetWidth;
+          target.classList.add('animate-tab-from-left');
+        }
+      }
 
       const adminNow = isAdmin();
       document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -4193,6 +4230,16 @@
           btn.className = `nav-btn whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition flex items-center gap-1.5 bg-gold-bright text-wood shadow-sm relative${hideAdmin ? ' hidden' : ''}`;
         } else {
           btn.className = `nav-btn whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs xl:text-sm font-medium transition flex items-center gap-1.5 text-red-50 hover:bg-crimson-dark/80 relative${hideAdmin ? ' hidden' : ''}`;
+        }
+      });
+
+      document.querySelectorAll('.mob-strip-btn').forEach(btn => {
+        const hideAdmin = btn.dataset.tab === 'admin' && !adminNow;
+        if (btn.dataset.tab === tabName) {
+          btn.className = `mob-strip-btn shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-bold transition bg-crimson text-white shadow-xs${hideAdmin ? ' hidden' : ''}`;
+          try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (e) {}
+        } else {
+          btn.className = `mob-strip-btn shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-medium transition bg-white text-wood-muted border border-wood-border/80 hover:text-wood${hideAdmin ? ' hidden' : ''}`;
         }
       });
 
@@ -4257,6 +4304,8 @@
       const mobAdminBtn = document.getElementById('mobileNavAdminBtn');
       if (deskAdminBtn) deskAdminBtn.classList.toggle('hidden', !admin);
       if (mobAdminBtn) mobAdminBtn.classList.toggle('hidden', !admin);
+      const mobStripAdminBtn = document.getElementById('mobileStripAdminBtn');
+      if (mobStripAdminBtn) mobStripAdminBtn.classList.toggle('hidden', !admin);
       if (!admin && activeTab === 'admin') {
         switchTab('overview');
       }
@@ -8328,6 +8377,103 @@ Nam mô A Di Đà Phật! (3 lần)`;
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
+    
+    // ==================== MOBILE HORIZONTAL SWIPE TAB NAVIGATION ====================
+    function getSwipeableTabs() {
+      const base = ['overview', 'tree', 'directory', 'register', 'scholarship', 'culture'];
+      if (isAdmin()) base.push('admin');
+      return base;
+    }
+
+    function hasOpenModalOverlay() {
+      const modals = document.querySelectorAll('.fixed.inset-0');
+      for (const m of modals) {
+        if (!m.classList.contains('hidden')) return true;
+      }
+      return false;
+    }
+
+    function isInsideHorizontalScrollElement(target) {
+      let el = target;
+      while (el && el !== document.body) {
+        if (el.id === 'treeViewport' || el.id === 'mobileTabStrip') return true;
+        if (['INPUT', 'TEXTAREA', 'SELECT', 'OPTION'].includes(el.tagName)) return true;
+        if (el.isContentEditable) return true;
+        const style = window.getComputedStyle(el);
+        const overflowX = style.overflowX;
+        if ((overflowX === 'auto' || overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 6) {
+          return true;
+        }
+        el = el.parentElement;
+      }
+      return false;
+    }
+
+    function initMobileTabSwipe() {
+      let startX = 0;
+      let startY = 0;
+      let startTime = 0;
+      let tracking = false;
+
+      document.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) {
+          tracking = false;
+          return;
+        }
+        if (window.innerWidth >= 1024 || isTreeFullscreen || hasOpenModalOverlay()) {
+          tracking = false;
+          return;
+        }
+        if (isInsideHorizontalScrollElement(e.target)) {
+          tracking = false;
+          return;
+        }
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        startTime = Date.now();
+        tracking = true;
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!tracking || !e.touches || e.touches.length !== 1) {
+          tracking = false;
+          return;
+        }
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+        // Cancel if user is clearly scrolling vertically
+        if (Math.abs(dy) > 35 && Math.abs(dy) > Math.abs(dx)) {
+          tracking = false;
+        }
+      }, { passive: true });
+
+      document.addEventListener('touchend', (e) => {
+        if (!tracking || !e.changedTouches || e.changedTouches.length !== 1) {
+          tracking = false;
+          return;
+        }
+        tracking = false;
+        const elapsed = Date.now() - startTime;
+        if (elapsed > 650) return;
+
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+
+        const tabs = getSwipeableTabs();
+        const curIdx = tabs.indexOf(activeTab);
+        if (curIdx === -1) return;
+
+        if (dx < 0 && curIdx < tabs.length - 1) {
+          switchTab(tabs[curIdx + 1], 'next');
+          try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) {}
+        } else if (dx > 0 && curIdx > 0) {
+          switchTab(tabs[curIdx - 1], 'prev');
+          try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) {}
+        }
+      }, { passive: true });
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       loadState();
       populateSupabaseConfigUI();
@@ -8337,6 +8483,7 @@ Nam mô A Di Đà Phật! (3 lần)`;
       }
       updateHeaderAndRoleUI();
       initTreePanning();
+      initMobileTabSwipe();
       switchTab('overview');
     });
   </script>
